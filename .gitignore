@@ -1,0 +1,7 @@
+motor
+studio
+*.o
+*.png.tmp
+tools/*.bin
+tools/*.log
+amostras/

@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>MOTOR · estúdio de voz & música IA</title>
+  <link rel="preconnect" href="/" />
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body data-route="painel">
+  <!-- topo -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <strong>MOTOR</strong>
+        <span>estúdio de voz &amp; música · IA local</span>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span class="pill" id="healthPill" data-state="loading">
+        <i class="dot"></i><span id="healthText">conectando…</span>
+      </span>
+      <span class="mini" id="miniRam" title="RAM disponível">RAM —</span>
+      <span class="mini" id="miniVram" title="VRAM livre">VRAM —</span>
+      <span class="mini mono" id="miniVer">v0.1.0</span>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- navegação -->
+    <nav class="sidebar" aria-label="Seções">
+      <a class="navitem is-active" href="#painel" data-route="painel">
+        <span class="ic">▣</span><span>Painel</span>
+      </a>
+      <a class="navitem" href="#voz" data-route="voz">
+        <span class="ic">◍</span><span>Voz</span><span class="tag">TTS</span>
+      </a>
+      <a class="navitem" href="#musica" data-route="musica">
+        <span class="ic">♪</span><span>Música</span><span class="tag">ACE</span>
+      </a>
+      <a class="navitem" href="#lipsync" data-route="lipsync">
+        <span class="ic">◉</span><span>Lip-sync</span><span class="tag beta">beta</span>
+      </a>
+      <a class="navitem" href="#imagem" data-route="imagem">
+        <span class="ic">◈</span><span>Imagem</span><span class="tag">Ming</span>
+      </a>
+      <a class="navitem" href="#modelos" data-route="modelos">
+        <span class="ic">❖</span><span>Modelos</span>
+      </a>
+      <a class="navitem" href="#jobs" data-route="jobs">
+        <span class="ic">⌛</span><span>Jobs</span><span class="badge" id="jobsBadge" hidden>0</span>
+      </a>
+      <a class="navitem" href="#recursos" data-route="recursos">
+        <span class="ic">▦</span><span>Recursos</span>
+      </a>
+      <div class="navfoot">
+        <button class="btn ghost sm" id="btnRefresh" title="Recarregar estado">↻ atualizar</button>
+      </div>
+    </nav>
+
+    <!-- conteúdo -->
+    <main class="main">
+      <!-- PAINEL -->
+      <section data-view="painel" class="view is-active">
+        <div class="view-head">
+          <h1>Painel</h1>
+          <p class="muted">Estado do motor e dos modelos da casa em tempo real.</p>
+        </div>
+        <div class="grid g4">
+          <div class="card stat">
+            <span class="lbl">Motor</span>
+            <span class="big mono" id="ovMotor">—</span>
+            <span class="sub muted" id="ovUptime">—</span>
+          </div>
+          <div class="card stat">
+            <span class="lbl">Carregado</span>
+            <span class="big" id="ovLoaded">—</span>
+            <span class="sub muted" id="ovLoadedSub">nenhum modelo</span>
+          </div>
+          <div class="card stat">
+            <span class="lbl">RAM disponível</span>
+            <span class="big mono" id="ovRam">—</span>
+            <span class="sub"><span class="bar"><i id="ovRamBar"></i></span></span>
+          </div>
+          <div class="card stat">
+            <span class="lbl">VRAM livre</span>
+            <span class="big mono" id="ovVram">—</span>
+            <span class="sub"><span class="bar"><i id="ovVramBar"></i></span></span>
+          </div>
+        </div>
+
+        <div class="grid g2">
+          <div class="card">
+            <div class="card-head"><h3>Modelos</h3><span class="muted" id="ovModelsCount"></span></div>
+            <div class="modelstrip" id="ovModels"><!-- preenchido por JS --></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Jobs recentes</h3><a class="link" href="#jobs">ver todos →</a></div>
+            <div id="ovJobs" class="joblist"><!-- preenchido por JS --></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VOZ -->
+      <section data-view="voz" class="view">
+        <div class="view-head">
+          <h1>Voz <span class="tag">TTS</span></h1>
+          <p class="muted">Texto → fala. VoxCPM2 gera voz em português; Qwen3-TTS faz clonagem/design por descrição.</p>
+        </div>
+        <div class="grid g2 work">
+          <div class="card form">
+            <label class="field">
+              <span class="lbl">Modelo</span>
+              <select id="voiceModel" class="select"></select>
+            </label>
+            <label class="field grow">
+              <span class="lbl">Texto <span class="muted" id="voiceChars">0</span></span>
+              <textarea id="voiceText" class="textarea" rows="6" placeholder="Ex.: Olá, tudo bem? Como vai você?"></textarea>
+            </label>
+            <div class="row">
+              <label class="field">
+                <span class="lbl">Patches <span class="muted mono" id="voiceNgenVal">14</span></span>
+                <input id="voiceNgen" class="range" type="range" min="1" max="64" value="14" />
+              </label>
+              <label class="field">
+                <span class="lbl">Passos flow <span class="muted mono" id="voiceStepsVal">10</span></span>
+                <input id="voiceSteps" class="range" type="range" min="6" max="40" value="10" />
+              </label>
+            </div>
+            <div class="row end">
+              <button class="btn primary" id="voiceGo">▶ Gerar voz</button>
+              <span class="hint" id="voiceHint"></span>
+            </div>
+          </div>
+          <div class="card form">
+            <span class="lbl">Resultado</span>
+            <div class="player" id="voicePlayer" data-empty="true">
+              <div class="wave" id="voiceWave"></div>
+              <div class="player-row">
+                <audio id="voiceAudio" controls></audio>
+                <a class="btn ghost sm" id="voiceDl" download hidden>⬇ baixar</a>
+              </div>
+              <p class="muted sm" id="voiceInfo">Nenhuma geração ainda.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÚSICA -->
+      <section data-view="musica" class="view">
+        <div class="view-head">
+          <h1>Música <span class="tag">ACE-Step</span></h1>
+          <p class="muted">Prompt + letra → música 48 kHz estéreo. ACE-Step XL Turbo (8 passos de flow matching).</p>
+        </div>
+        <div class="grid g2 work">
+          <div class="card form">
+            <label class="field">
+              <span class="lbl">Modelo</span>
+              <select id="musicModel" class="select"></select>
+            </label>
+            <label class="field grow">
+              <span class="lbl">Prompt (estilo)</span>
+              <textarea id="musicCaption" class="textarea" rows="3" placeholder="pop song, female vocal, upbeat, electric guitar"></textarea>
+            </label>
+            <label class="field grow">
+              <span class="lbl">Letra</span>
+              <textarea id="musicLyrics" class="textarea mono" rows="5" placeholder="Walking down the empty street&#10;Neon lights and rainy feet"></textarea>
+            </label>
+            <div class="row">
+              <label class="field">
+                <span class="lbl">Duração <span class="muted mono" id="musicDurVal">10s</span></span>
+                <input id="musicDur" class="range" type="range" min="2" max="60" value="10" />
+              </label>
+              <label class="field">
+                <span class="lbl">Passos <span class="muted mono" id="musicStepsVal">8</span></span>
+                <input id="musicSteps" class="range" type="range" min="4" max="50" value="8" />
+              </label>
+            </div>
+            <div class="row end">
+              <button class="btn primary" id="musicGo">▶ Gerar música</button>
+              <span class="hint" id="musicHint"></span>
+            </div>
+          </div>
+          <div class="card form">
+            <span class="lbl">Resultado</span>
+            <div class="player" id="musicPlayer" data-empty="true">
+              <div class="cover" id="musicCover" aria-hidden="true"></div>
+              <div class="wave" id="musicWave"></div>
+              <div class="player-row">
+                <audio id="musicAudio" controls></audio>
+                <a class="btn ghost sm" id="musicDl" download hidden>⬇ baixar</a>
+              </div>
+              <p class="muted sm" id="musicInfo">Nenhuma geração ainda.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIP-SYNC -->
+      <section data-view="lipsync" class="view">
+        <div class="view-head">
+          <h1>Lip-sync <span class="tag beta">MuseTalk · beta</span></h1>
+          <p class="muted">Vídeo + áudio → vídeo com a boca sincronizada. Pipeline em construção (stage 4 smoke).</p>
+        </div>
+        <div class="card form narrow">
+          <div class="row">
+            <label class="field grow">
+              <span class="lbl">Vídeo</span>
+              <input id="lipVideo" class="input" placeholder="/caminho/do/video.mp4" />
+            </label>
+            <label class="field grow">
+              <span class="lbl">Áudio (WAV)</span>
+              <input id="lipAudio" class="input" placeholder="/caminho/do/audio.wav" />
+            </label>
+          </div>
+          <label class="field">
+            <span class="lbl">Saída</span>
+            <input id="lipOut" class="input" placeholder="/tmp/musetalk_out.mp4" />
+          </label>
+          <div class="row end">
+            <button class="btn primary" id="lipGo">▶ Sincronizar</button>
+            <span class="hint" id="lipHint"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- IMAGEM -->
+      <section data-view="imagem" class="view">
+        <div class="view-head">
+          <h1>Imagem <span class="tag">Ming</span></h1>
+          <p class="muted">Prompt → imagem. NextDiT + Wan VAE 100% local (motor C), 12 passos.</p>
+        </div>
+        <div class="grid g2 work">
+          <div class="card form">
+            <label class="field grow">
+              <span class="lbl">Prompt</span>
+              <textarea id="imgPrompt" class="textarea" rows="4" placeholder="ex.: castelo medieval ao entardecer, céu alaranjado"></textarea>
+            </label>
+            <label class="field">
+              <span class="lbl">Seed</span>
+              <input id="imgSeed" class="input" type="number" value="42" min="0">
+            </label>
+            <div class="row">
+              <button class="btn primary" id="imgGo">▶ Gerar imagem</button>
+            </div>
+            <p class="hint" id="imgHint">A primeira geração carrega o modelo (~12 GB) e pode levar alguns minutos.</p>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Resultado</h3></div>
+            <div class="imgbox">
+              <img id="imgOut" alt="imagem gerada" hidden>
+            </div>
+            <div class="row" style="margin-top:.6rem">
+              <a class="btn ghost sm" id="imgDl" hidden>⬇ baixar</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODELOS -->
+      <section data-view="modelos" class="view">
+        <div class="view-head">
+          <h1>Modelos</h1>
+          <p class="muted">Catálogo da casa. Carregue um modelo no motor para usá-lo.</p>
+        </div>
+        <div class="card tablewrap">
+          <table class="table" id="modelsTable">
+            <thead>
+              <tr><th>Modelo</th><th>Família</th><th>Arquivo</th><th>RAM</th><th>VRAM</th><th>Estado</th><th></th></tr>
+            </thead>
+            <tbody><!-- preenchido por JS --></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- JOBS -->
+      <section data-view="jobs" class="view">
+        <div class="view-head">
+          <h1>Jobs</h1>
+          <p class="muted">Fila de geração em tempo real. Atualiza a cada 2 s.</p>
+        </div>
+        <div class="card">
+          <div class="jobtable" id="jobsTable"><!-- preenchido por JS --></div>
+        </div>
+      </section>
+
+      <!-- RECURSOS -->
+      <section data-view="recursos" class="view">
+        <div class="view-head">
+          <h1>Recursos</h1>
+          <p class="muted">Orçamento do motor: RAM, VRAM e disco com limites fixos. Nunca entra em swap nem estoura a GPU.</p>
+        </div>
+        <div class="grid g3">
+          <div class="card">
+            <div class="card-head"><h3>RAM</h3><span class="muted mono" id="rsRamUse">—</span></div>
+            <div class="gauges"><div class="gauge"><span class="glabel">disponível</span><span class="bar"><i id="rsRamAvail"></i></span><span class="gval mono" id="rsRamAvailV">—</span></div></div>
+            <ul class="kv" id="rsRamKv"></ul>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>VRAM (GPU)</h3><span class="muted mono" id="rsVramUse">—</span></div>
+            <div class="gauges"><div class="gauge"><span class="glabel">livre</span><span class="bar"><i id="rsVramFree"></i></span><span class="gval mono" id="rsVramFreeV">—</span></div></div>
+            <ul class="kv" id="rsVramKv"></ul>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Disco / Cache</h3><span class="muted mono" id="rsDiskUse">—</span></div>
+            <div class="gauges"><div class="gauge"><span class="glabel">cache usado</span><span class="bar"><i id="rsCacheUsed"></i></span><span class="gval mono" id="rsCacheUsedV">—</span></div></div>
+            <ul class="kv" id="rsDiskKv"></ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- status de geração em andamento -->
+  <div class="genbanner" id="genBanner" hidden aria-live="polite">
+    <span class="gspin" aria-hidden="true"></span>
+    <span id="genBannerText">gerando…</span>
+  </div>
+
+  <!-- toast -->
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/ui/app.js" defer></script>
+</body>
+</html>
