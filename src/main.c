@@ -1671,6 +1671,13 @@ int main(int argc, char **argv)
         if (!prompt) { printf("uso: motor ming-gen --prompt \"...\" [--seed N] [--ht N] [--htw N] [--hth N] [--ref ref.bin] [--out img.png]\n  --ht: grade quadrada (8=128px, 16=256px, 32=512px, 48=768px, 64=1024px, 68=1088px)\n"); return 1; }
         return ming_gen_run(st.home, model_dir, prompt, seed, ref, out, hm, wm);
     }
+    if (cmd && strcmp(cmd, "tok-ming") == 0) {
+        const char *prompt = NULL;
+        for (int i = 1; i < argc; i++)
+            if (strcmp(argv[i], "--prompt") == 0 && i + 1 < argc) prompt = argv[++i];
+        if (!prompt) { printf("uso: motor tok-ming --prompt \"...\"\n"); return 1; }
+        return ming_tok_run(st.home, prompt);
+    }
     if (cmd && strcmp(cmd, "ming") == 0) {
         const char *model_dir = NULL;
         int stage = 0;

@@ -110,11 +110,20 @@ def convert(path_in: str, path_out: str, listar: bool = False) -> None:
                 sc = torch.frombuffer(bytearray(f.read(se - ss)),
                                       dtype=torch.float32).reshape(sc_hdr["shape"])
                 w = torch.frombuffer(bytearray(raw), dtype=torch.int8)
-                w = w.float().reshape(t["shape"])
-                out_f, in_f = w.shape
-                w = (w * sc.reshape(out_f, 1)).reshape(out_f, in_f // GROUP, GROUP)
-                w = (w @ H).reshape(out_f, in_f)          # desrotaciona
-                w = w.to(torch.bfloat16).contiguous()
+                shape_in = list(t["shape"])
+                w = w.float().reshape(shape_in)
+                in_f = shape_in[-1]
+                lead = 1
+                for d in shape_in[:-1]:
+                    lead *= d
+                w2 = w.reshape(lead, in_f)
+                if in_f % GROUP == 0:
+                    w2 = (w2 * sc.reshape(lead, 1)).reshape(lead, in_f // GROUP, GROUP)
+                    w2 = (w2 @ H).reshape(lead, in_f)   # desrotaciona
+                else:
+                    w2 = (w2 * sc.reshape(lead, 1))     # sem convrot: só dequantiza
+                    print(f"  aviso: {k} in_f={in_f} não múltiplo de {GROUP} — dequant puro")
+                w = w2.reshape(shape_in).to(torch.bfloat16).contiguous()
                 data = w.view(torch.uint8).numpy().tobytes()
                 print(f"  I8→BF16 {k} {list(t['shape'])}", flush=True)
             else:

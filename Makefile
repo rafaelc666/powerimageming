@@ -3,7 +3,7 @@ CFLAGS  ?= -O2 -std=c11 -Wall -Wextra -Isrc
 LDFLAGS ?=
 LDLIBS  ?= -lm -pthread
 
-SRC := src/gov.c src/gguf.c src/store.c src/qkern.c src/http.c src/util.c src/safet.c src/talker.c src/talker17.c src/qwen35.c src/qwen35gen.c src/tok.c src/vctok.c src/voxcpm.c src/acestep.c src/minimax.c src/musetalk.c src/ming.c src/spark.c src/main.c
+SRC := src/gov.c src/gguf.c src/store.c src/qkern.c src/http.c src/util.c src/safet.c src/talker.c src/talker17.c src/qwen35.c src/qwen35gen.c src/tok.c src/vctok.c src/voxcpm.c src/acestep.c src/minimax.c src/musetalk.c src/ming.c src/ming_tok.c src/spark.c src/main.c
 
 OBJ := $(SRC:.c=.o)
 # GPU (libtorch) — o OBJ += precisa vir ANTES do alvo motor (prereqs expandem na leitura)

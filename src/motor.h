@@ -349,6 +349,7 @@ int  tok_eos(const Tok *t);
 
 /* Ming Image (difusao) — gerenciador isolado. */
 int ming_run(const char *home, const char *model_dir, int stage);
+int ming_tok_run(const char *home, const char *prompt);
 int ming_gen_run(const char *home, const char *model_dir,
                 const char *prompt, int seed,
                 const char *ref_path, const char *out_path,
