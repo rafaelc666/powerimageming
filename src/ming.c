@@ -202,7 +202,6 @@ int ming_gen_run(const char *home, const char *model_dir,
                  const char *prompt, int seed,
                  const char *ref_path, const char *out_path,
                  int hm, int wm){
-    (void)prompt; /* MVP: ctx pré-computado; TE completo = próximos passos */
     gpu_init();  /* GPU se disponível; fallback CPU automático */
     if (hm < 1 || wm < 1 || hm > MING_GRADE_MAX || wm > MING_GRADE_MAX) {
         printf("grade inválida (1..%d): %dx%d\n", MING_GRADE_MAX, hm, wm);
@@ -219,6 +218,11 @@ int ming_gen_run(const char *home, const char *model_dir,
       struct stat stt; int ok = 0;
       for (int i = 0; cand[i] && !ok; i++) { snprintf(tools, sizeof tools, cand[i], home); if (stat(tools, &stt) == 0) ok = 1; }
       if (!ok) { printf("ERR: motor-c/tools não achado a partir de %s\n", home); return 1; } }
+    /* ctx real do Text Encoder V2 (thinker + connector + cache por prompt) */
+    float *caps = NULL, *direct = NULL; int ncap = 0, ndirect = 0;
+    printf("[M6] TE V2: prompt '%s'\n", prompt ? prompt : "");
+    if (!prompt || !prompt[0]) { printf("ERR: prompt vazio (TE V2 exige prompt)\n"); return 1; }
+    if (ming_te_ctx(home, prompt, &caps, &ncap, &direct, &ndirect) != 0) return 1;
     printf("[M6] pesos: %s\n", bf16);
     mg_carregar(bf16);
     matvec_set_threads(8);
@@ -226,11 +230,7 @@ int ming_gen_run(const char *home, const char *model_dir,
     float *x = (float*)malloc((size_t)16 * hw * sizeof(float));
     float *v = (float*)malloc((size_t)16 * hw * sizeof(float));
     if (!x || !v) { printf("ERR: malloc latente\n"); return 1; }
-    static float ctx[MG_NCAP][2560];
-    { char cbin[800]; snprintf(cbin, sizeof cbin, "%s/oraculo-ctx.bin", tools);
-      FILE *f = fopen(cbin, "rb"); if (!f) { printf("ERR: %s\n", cbin); return 1; }
-      if (fread(ctx, 4, MG_NCAP * 2560, f) != (size_t)MG_NCAP * 2560) { printf("ERR leitura ctx\n"); return 1; }
-      fclose(f); }
+    /* (oraculo-ctx.bin aposentado — ctx vem do TE V2 em caps/direct) */
 
     float *refs = NULL; int nref = 0;
     if (ref_path && ref_path[0]) {
@@ -264,7 +264,7 @@ int ming_gen_run(const char *home, const char *model_dir,
       sig[12] = 0.0f; }
 
     for (int st = 0; st < 12; st++) {
-        mg_dit_r(x, hm, wm, ctx, sig[st], v, nref ? refs : 0, nref);
+        mg_dit_r(x, hm, wm, caps, ncap, direct, ndirect, sig[st], v, nref ? refs : 0, nref);
         float d = sig[st + 1] - sig[st];
         for (long i = 0; i < (long)16 * hw; i++) x[i] += d * v[i];
         printf("  passo %2d: σ=%.4f→%.4f | norma x=%.4f\n",
@@ -281,7 +281,7 @@ int ming_gen_run(const char *home, const char *model_dir,
     if (v_decode_full(&ix, tools, x, lh, lw, &rgb, &W, &H) != 0) { printf("ERR: v_decode\n"); return 1; }
     saf_free(&ix);
     v_png(out_path ? out_path : "/tmp/ming-gen.png", rgb, W, H);
-    free(rgb); free(x); free(v); if (refs) free(refs);
+    free(rgb); free(x); free(v); if (refs) free(refs); free(caps); free(direct);
     printf("[M6] imagem salva: %s (%dx%d)\n", out_path ? out_path : "/tmp/ming-gen.png", W, H);
     return 0;
 }

@@ -1678,6 +1678,31 @@ int main(int argc, char **argv)
         if (!prompt) { printf("uso: motor tok-ming --prompt \"...\"\n"); return 1; }
         return ming_tok_run(st.home, prompt);
     }
+    if (cmd && strcmp(cmd, "think-check") == 0) {
+        const char *prompt = NULL;
+        for (int i = 1; i < argc; i++)
+            if (strcmp(argv[i], "--prompt") == 0 && i + 1 < argc) prompt = argv[++i];
+        if (!prompt) prompt = "banho e tosa com agendamento online";
+        /* tokenizer F2b + TE V2 bf16 (F2a) */
+        char tokp[1024], tep[1024];
+        static const char *tcand[] = { "%s/motor-c/tools/ming-tokenizer.bin",
+                                       "%s/dev-projetos 3/BlueBookStudio/motor-c/tools/ming-tokenizer.bin", 0 };
+        static const char *ecand[] = { "%s/ComfyUI/models/text_encoders/ming_image_0.1_ling_mini_2.0_bf16.safetensors",
+                                       "%s/dev-projetos 3/BlueBookStudio/ComfyUI/models/text_encoders/ming_image_0.1_ling_mini_2.0_bf16.safetensors", 0 };
+        int okt = 0, oke = 0;
+        for (int i = 0; tcand[i]; i++) {
+            snprintf(tokp, sizeof tokp, tcand[i], st.home);
+            FILE *f = fopen(tokp, "rb");
+            if (f) { fclose(f); okt = 1; break; }
+        }
+        for (int i = 0; ecand[i]; i++) {
+            snprintf(tep, sizeof tep, ecand[i], st.home);
+            FILE *f = fopen(tep, "rb");
+            if (f) { fclose(f); oke = 1; break; }
+        }
+        if (!okt || !oke) { printf("think-check: tokenizer(%d) TE(%d) não encontrados\n", okt, oke); return 1; }
+        return ming_think_check(tep, tokp, prompt);
+    }
     if (cmd && strcmp(cmd, "ming") == 0) {
         const char *model_dir = NULL;
         int stage = 0;

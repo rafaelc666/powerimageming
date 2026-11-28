@@ -744,10 +744,10 @@ static int mg_stage10(const char *home, const char *model_dir) {
 
     static float vref[16][16][16], vnoref[16][16][16];
     MG_TRACE_LAYERS = 1;
-    mg_dit_r((float*)lat, 8, 8, ctx, 0.5f, (float*)vref, (float*)reff, 1);
+    mg_dit_r((float*)lat, 8, 8, &ctx[0][0], MG_NCAP, NULL, 0, 0.5f, (float*)vref, (float*)reff, 1);
     MG_TRACE_LAYERS = 0;
     printf("[M5] saída COM ref: norma %.4f\n", mg_norma(vref[0][0], 16*16*16));
-    mg_dit_r((float*)lat, 8, 8, ctx, 0.5f, (float*)vnoref, NULL, 0);
+    mg_dit_r((float*)lat, 8, 8, &ctx[0][0], MG_NCAP, NULL, 0, 0.5f, (float*)vnoref, NULL, 0);
     printf("[M5] saída SEM ref: norma %.4f\n", mg_norma(vnoref[0][0], 16*16*16));
     { double d = 0;
       for (int i = 0; i < 16*16*16; i++) {

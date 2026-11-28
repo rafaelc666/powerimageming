@@ -240,14 +240,11 @@ int ming_tok_encode(const char *text, uint32_t *out, int out_cap){
             mlen = (q < n ? q : n) - pos;
         }
         /* bytes do pre-token → ids base → BPE */
-        fprintf(stderr, "[pt] match len=%ld\n", mlen);
+        /* debug silenciado (poluía o log do think-check) */
         uint32_t ids[4096]; int k = 0;
         for (long b = pos; b < pos+mlen && k < 4096; b++)
             ids[k++] = mt_byte_id[(unsigned char)text[b]];
         mt_bpe(ids, &k);
-        { {
-            fprintf(stderr, "[dbg2] pós-BPE:"); for (int q = 0; q < k; q++) fprintf(stderr, " %u", ids[q]);
-            fprintf(stderr, "\n"); } }
         for (int x = 0; x < k && nout < out_cap; x++) out[nout++] = ids[x];
         pos += mlen;
     }

@@ -245,7 +245,8 @@ static void mg_carregar(const char *bf16){
    refs entram DEPOIS do main no eixo t (posições 34+f, h, w), adaln ÚNICO
    (tz=None — o "clean" é o conteúdo: latente limpa ×8.0064, sem ruído),
    atenção bidirecional sobre todos os tokens, output só do main. */
-static void mg_dit_r(float *xc, int hm, int wm, float ctx[MG_NCAP][2560],
+static void mg_dit_r(float *xc, int hm, int wm, const float *caps, int ncap,
+                     const float *direct, int ndirect,
                      float sigma, float *vout,
                      float *refs, int nref){
     if(!MG_CARREGADO){fprintf(stderr,"mg_dit: pesos não carregados\n");exit(1);}
@@ -267,23 +268,28 @@ static void mg_dit_r(float *xc, int hm, int wm, float ctx[MG_NCAP][2560],
         matvec(MG_BF16T,(const uint8_t*)mg_w(&MG_IX,"t_embedder.mlp.2.weight"),256,1024,th,temb);
         for(int j=0;j<256;j++) temb[j]+=bb2[j];
     }
-    static float cap[MG_NCAP][2560];
-    float *capout=(float*)malloc(MG_NCAP*MG_DIM*sizeof(float));
+    /* cap_embedder sobre os ncap caps; direct entra PRONTO (3840) no fim —
+       ctx do DiT = cat(cap_embedder(caps), direct) (comfy embed_cap) */
+    int nctx=ncap+ndirect;
+    float *cap=(float*)malloc((size_t)ncap*2560*sizeof(float));
+    float *capout=(float*)malloc((size_t)nctx*MG_DIM*sizeof(float));
+    if(!cap||!capout){printf("ERR: malloc cap\n");exit(1);}
     {
         float wn[2560]; const uint16_t *wp=mg_w(&MG_IX,"cap_embedder.0.weight"); mg_vf(wp,2560,wn);
-        for(int i=0;i<MG_NCAP;i++) mg_rms(ctx[i],wn,2560,1e-5f,cap[i]);
+        for(int i=0;i<ncap;i++) mg_rms(caps+(size_t)i*2560,wn,2560,1e-5f,cap+(size_t)i*2560);
         float bb[MG_DIM]; const uint16_t *bp=mg_w(&MG_IX,"cap_embedder.1.bias"); mg_vf(bp,MG_DIM,bb);
-        mg_lin(mg_w(&MG_IX,"cap_embedder.1.weight"),bb,MG_DIM,2560,cap[0],MG_NCAP,capout);
+        mg_lin(mg_w(&MG_IX,"cap_embedder.1.weight"),bb,MG_DIM,2560,cap,ncap,capout);
+        if(ndirect>0&&direct) memcpy(capout+(size_t)ncap*MG_DIM,direct,(size_t)ndirect*MG_DIM*sizeof(float));
         if(MG_TRACE_LAYERS){
             printf("  cap-norm: %.4f | cap-embedder: %.4f\n",
-                mg_norma(cap[0],(long)MG_NCAP*2560), mg_norma(capout,(long)MG_NCAP*MG_DIM));
-            { FILE*f=fopen("/tmp/m5c-cap-norm.bin","wb"); fwrite(cap,4,MG_NCAP*2560,f); fclose(f); }
-            { FILE*f=fopen("/tmp/m5c-cap-embed.bin","wb"); fwrite(capout,4,MG_NCAP*MG_DIM,f); fclose(f); }
+                mg_norma(cap,(long)ncap*2560), mg_norma(capout,(long)nctx*MG_DIM));
+            { FILE*f=fopen("/tmp/m5c-cap-norm.bin","wb"); fwrite(cap,4,(size_t)ncap*2560,f); fclose(f); }
+            { FILE*f=fopen("/tmp/m5c-cap-embed.bin","wb"); fwrite(capout,4,(size_t)nctx*MG_DIM,f); fclose(f); }
         }
     }
     int nimg_main=hm*wm;
     int nimg=nimg_main*(1+nref);
-    int ntot=MG_NCAP+nimg;
+    int ntot=nctx+nimg;
     int lh=2*hm, lw=2*wm;
     long hw=(long)lh*lw;
     float *img=(float*)malloc((size_t)nimg*MG_DIM*sizeof(float));
@@ -319,33 +325,33 @@ static void mg_dit_r(float *xc, int hm, int wm, float ctx[MG_NCAP][2560],
         float bb[MG_DIM]; const uint16_t *bp=mg_w(&MG_IX,"x_embedder.bias"); mg_vf(bp,MG_DIM,bb);
         mg_lin(mg_w(&MG_IX,"x_embedder.weight"),bb,MG_DIM,64,pat,nimg,img);
     }
-    for(int i=0;i<MG_NCAP;i++){ pos3[i][0]=i+1; pos3[i][1]=0; pos3[i][2]=0; mg_freqs(pos3[i],cs+i*64,sn+i*64); }
+    for(int i=0;i<nctx;i++){ pos3[i][0]=i+1; pos3[i][1]=0; pos3[i][2]=0; mg_freqs(pos3[i],cs+i*64,sn+i*64); }
     if(MG_TRACE_LAYERS){
-        FILE*f=fopen("/tmp/m5c-freqs-cap.bin","wb"); fwrite(cs,4,MG_NCAP*64,f); fclose(f);
-        f=fopen("/tmp/m5c-freqs-cap-sn.bin","wb"); fwrite(sn,4,MG_NCAP*64,f); fclose(f);
+        FILE*f=fopen("/tmp/m5c-freqs-cap.bin","wb"); fwrite(cs,4,(size_t)nctx*64,f); fclose(f);
+        f=fopen("/tmp/m5c-freqs-cap-sn.bin","wb"); fwrite(sn,4,(size_t)nctx*64,f); fclose(f);
         printf("  freqs cap tok0 cos0-3: %.6f %.6f %.6f %.6f\n", cs[0],cs[1],cs[2],cs[3]);
     }
     for(int i=0;i<nimg_main;i++){
         int hi=i/wm, wj=i%wm;
-        pos3[MG_NCAP+i][0]=MG_NCAP+1; pos3[MG_NCAP+i][1]=hi; pos3[MG_NCAP+i][2]=wj;
-        mg_freqs(pos3[MG_NCAP+i],cs+(MG_NCAP+i)*64,sn+(MG_NCAP+i)*64);
+        pos3[nctx+i][0]=nctx+1; pos3[nctx+i][1]=hi; pos3[nctx+i][2]=wj;
+        mg_freqs(pos3[nctx+i],cs+(size_t)(nctx+i)*64,sn+(size_t)(nctx+i)*64);
     }
     for(int f=0;f<nref;f++)
         for(int i=0;i<nimg_main;i++){
             int hi=i/wm, wj=i%wm;
-            int idx=MG_NCAP+nimg_main+(long)f*nimg_main+i;
-            pos3[idx][0]=MG_NCAP+2+f;
+            int idx=nctx+nimg_main+(long)f*nimg_main+i;
+            pos3[idx][0]=nctx+2+f;
             pos3[idx][1]=hi;
             pos3[idx][2]=wj;
             mg_freqs(pos3[idx],cs+idx*64,sn+idx*64);
         }
     for(int b=0;b<2;b++){
         char pref[64]; snprintf(pref,64,"context_refiner.%d",b);
-        mg_block(&MG_IX,pref,MG_NCAP,capout,NULL,t1,t2,t3,t4,cs,sn);
+        mg_block(&MG_IX,pref,nctx,capout,NULL,t1,t2,t3,t4,cs,sn);
         if(MG_TRACE_LAYERS){
-            printf("  ctxref.%d: %.4f\n", b, mg_norma(capout,(long)MG_NCAP*MG_DIM));
+            printf("  ctxref.%d: %.4f\n", b, mg_norma(capout,(long)nctx*MG_DIM));
             char dp[64]; snprintf(dp,64,"/tmp/m5c-ctxref%d.bin",b);
-            FILE*f=fopen(dp,"wb"); fwrite(capout,4,MG_NCAP*MG_DIM,f); fclose(f);
+            FILE*f=fopen(dp,"wb"); fwrite(capout,4,(size_t)nctx*MG_DIM,f); fclose(f);
         }
     }
     if(MG_TRACE_LAYERS) {
@@ -358,18 +364,18 @@ static void mg_dit_r(float *xc, int hm, int wm, float ctx[MG_NCAP][2560],
     }
     for(int b=0;b<2;b++){
         char pref[64]; snprintf(pref,64,"noise_refiner.%d",b);
-        mg_block(&MG_IX,pref,nimg,img,temb,t1,t2,t3,t4,cs+MG_NCAP*64,sn+MG_NCAP*64);
+        mg_block(&MG_IX,pref,nimg,img,temb,t1,t2,t3,t4,cs+(size_t)nctx*64,sn+(size_t)nctx*64);
         if(MG_TRACE_LAYERS) {
             printf("  nr%d: %.4f\n", b, mg_norma(img,(long)nimg*MG_DIM));
             char dp[64]; snprintf(dp,64,"/tmp/m5c-nr%d.bin",b);
             FILE*f=fopen(dp,"wb"); fwrite(img,4,(size_t)nimg*MG_DIM,f); fclose(f);
         }
     }
-    for(int i=0;i<MG_NCAP;i++) memcpy(X+(size_t)i*MG_DIM,capout+(size_t)i*MG_DIM,MG_DIM*sizeof(float));
-    memcpy(X+(size_t)MG_NCAP*MG_DIM,img,(size_t)nimg*MG_DIM*sizeof(float));
+    for(int i=0;i<nctx;i++) memcpy(X+(size_t)i*MG_DIM,capout+(size_t)i*MG_DIM,MG_DIM*sizeof(float));
+    memcpy(X+(size_t)nctx*MG_DIM,img,(size_t)nimg*MG_DIM*sizeof(float));
     if(MG_TRACE_LAYERS){
         printf("  capout(pós-ctxref): %.4f | X(layer-0 IN): %.4f\n",
-            mg_norma(capout,(long)MG_NCAP*MG_DIM), mg_norma(X,(long)ntot*MG_DIM));
+            mg_norma(capout,(long)nctx*MG_DIM), mg_norma(X,(long)ntot*MG_DIM));
         { FILE*f=fopen("/tmp/m5c-X-in.bin","wb"); fwrite(X,4,(size_t)ntot*MG_DIM,f); fclose(f); }
     }
     for(int b=0;b<30;b++){
@@ -385,12 +391,12 @@ static void mg_dit_r(float *xc, int hm, int wm, float ctx[MG_NCAP][2560],
         matvec(MG_BF16T,(const uint8_t*)mg_w(&MG_IX,"final_layer.adaLN_modulation.1.weight"),MG_DIM,256,tsi,sc);
         for(int j=0;j<MG_DIM;j++) sc[j]+=bb[j];
         /* o linear só precisa dos tokens MAIN (refs são descartadas) */
-        for(int i=MG_NCAP;i<MG_NCAP+nimg_main;i++){
+        for(int i=nctx;i<nctx+nimg_main;i++){
             mg_ln(X+(size_t)i*MG_DIM,MG_DIM,1e-6f,l);
             for(int j=0;j<MG_DIM;j++) X[(size_t)i*MG_DIM+j]=l[j]*(1.0f+sc[j]);
         }
         float bb2[64]; const uint16_t *bp=mg_w(&MG_IX,"final_layer.linear.bias"); mg_vf(bp,64,bb2);
-        mg_lin(mg_w(&MG_IX,"final_layer.linear.weight"),bb2,64,MG_DIM,X+(size_t)MG_NCAP*MG_DIM,nimg_main,out);
+        mg_lin(mg_w(&MG_IX,"final_layer.linear.weight"),bb2,64,MG_DIM,X+(size_t)nctx*MG_DIM,nimg_main,out);
         for(int hi=0;hi<hm;hi++)
             for(int wj=0;wj<wm;wj++){
                 float *o=out+((long)hi*wm+wj)*64;
@@ -401,14 +407,15 @@ static void mg_dit_r(float *xc, int hm, int wm, float ctx[MG_NCAP][2560],
             }
         free(sc); free(l);
     }
-    free(capout); free(img); free(pat); free(t1); free(t2); free(t3); free(t4);
+    free(cap); free(capout); free(img); free(pat); free(t1); free(t2); free(t3); free(t4);
     free(X); free(out); free(pos3); free(cs); free(sn);
 }
 
 /* caminho sem ref (M2/M3 preservados): delega com nref=0 */
 static void mg_dit(float xc[16][16][16], float ctx[MG_NCAP][2560],
                    float sigma, float vout[16][16][16]){
-    mg_dit_r(&xc[0][0][0],8,8,ctx,sigma,&vout[0][0][0],NULL,0);
+    /* caminho dos testes M2-M5: oraculo 32 caps, sem direct */
+    mg_dit_r(&xc[0][0][0],8,8,&ctx[0][0],MG_NCAP,NULL,0,sigma,&vout[0][0][0],NULL,0);
 }
 
 /* ============ M3: sampler euler flow-matching, 12 passos ============ */

@@ -354,3 +354,15 @@ int ming_gen_run(const char *home, const char *model_dir,
                 const char *prompt, int seed,
                 const char *ref_path, const char *out_path,
                 int hm, int wm);
+
+/* Ming V2 — thinker do Text Encoder (BailingMoeV2). F2c.
+   Régua: tools/ming_te_trace.py (mtk-*.bin) × /tmp/mtc-*.bin (compara-mt.py). */
+int ming_tok_load(const char *bin);
+int ming_tok_encode(const char *text, uint32_t *out, int out_cap);
+int ming_think_forward(SafIndex *ix, const uint32_t *ids_full, int n_full,
+                       int dump, float *norms,
+                       float **caps_ret, float **direct_ret, int *ndirect_ret);
+int ming_think_check(const char *te_path, const char *tok_bin, const char *prompt);
+/* ctx do DiT por prompt (thinker+connector, cache em tools/te-cache). F2e. */
+int ming_te_ctx(const char *home, const char *prompt,
+                float **caps, int *ncap, float **direct, int *ndirect);
