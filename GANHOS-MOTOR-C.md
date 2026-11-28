@@ -53,3 +53,17 @@ torch/ComfyUI — a validação final é **pixel-exata**.
 3. **Hardware antigo**: GTX 1070 (sm_61) roda em CPU sem kernels CUDA.
 4. **Privacidade**: nenhuma imagem sai da máquina.
 5. **Determinismo**: mesma seed = mesma imagem (reproduzível para QA/regressão).
+
+## 5. Revalidação pós-rewrite (27/11/2026)
+
+O mg_dit_r reescrito (buffers heap dinâmicos, resolução configurável hm×wm,
+SC_BUF realloc) revalidou contra o torch:
+
+| Etapa | Resultado |
+|---|---|
+| Stage 7 (sampler 12 passos, CPU, ht=8) | **maxdiff 0.00000** vs m3-latente-torch (convenção ÷8.0064 aplicada dos dois lados) — bit-idêntico |
+| Stage 8 (VAE decode) | 21 estágios **0.000%**, final maxdiff 0.00000 |
+| GPU ht=8 / ht=16 | gerações completas (12 passos + VAE + PNG) sem crash |
+
+O baseline antigo (1.25% no M3) media com convenções misturadas; o novo
+comparativo aplica ÷8.0064 dos dois lados e o resultado é exato.
