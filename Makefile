@@ -4,12 +4,18 @@ LDFLAGS ?=
 LDLIBS  ?= -lm -pthread
 
 SRC := src/gov.c src/gguf.c src/store.c src/qkern.c src/http.c src/util.c src/safet.c src/talker.c src/talker17.c src/qwen35.c src/qwen35gen.c src/tok.c src/vctok.c src/voxcpm.c src/acestep.c src/minimax.c src/musetalk.c src/ming.c src/spark.c src/main.c
+
 OBJ := $(SRC:.c=.o)
+# GPU (libtorch) — o OBJ += precisa vir ANTES do alvo motor (prereqs expandem na leitura)
+TORCHROOT := /home/rafael/IA/venvs/qwen3-tts/lib/python3.12/site-packages/torch
+ifneq ($(wildcard $(TORCHROOT)/lib/libtorch.so),)
+OBJ += src/gpu.o
+endif
 
 motor: $(OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(OBJ) $(LDLIBS)
 
-src/%.o: src/%.c src/motor.h
+src/%.o: src/%.c src/motor.h $(wildcard src/*.inc)
 	$(CC) $(CFLAGS) -pthread -c -o $@ $<
 
 clean:
@@ -43,7 +49,6 @@ ifneq ($(wildcard $(TORCHROOT)/lib/libtorch.so),)
 GPU_CFLAGS := -DHAVE_GPU -I/opt/cuda/include -I$(TORCHROOT)/include -I$(TORCHROOT)/include/torch/csrc/api/include
 GPU_LDLIBS := $(TORCHROOT)/lib/libtorch.so $(TORCHROOT)/lib/libtorch_cpu.so $(TORCHROOT)/lib/libtorch_cuda.so $(TORCHROOT)/lib/libc10.so $(TORCHROOT)/lib/libc10_cuda.so -Wl,-rpath,$(TORCHROOT)/lib
 LDLIBS += $(GPU_LDLIBS) -lstdc++
-OBJ += src/gpu.o
 src/gpu.o: src/gpu.cpp src/gpu.h
 	g++ -O2 -std=c++17 -D_GLIBCXX_USE_CXX11_ABI=0 $(GPU_CFLAGS) -c -o $@ $<
 endif

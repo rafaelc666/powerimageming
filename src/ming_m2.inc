@@ -97,7 +97,7 @@ static void mg_rope(float *q,float *k,int ntok,int stride,const float *cs,const 
 static void mg_attn(int ntok,const float *qkv,float *out){
     /* scores por cabeça: buffer reaproveitado (resolução arbitrária) */
     static float *SC_BUF=NULL; static long SC_CAP=0;
-    if((long)ntok>SC_CAP){ SC_CAP=ntok; SC_BUF=(float*)realloc(SC_BUF,SC_CAP*sizeof(float)); }
+    if((long)ntok>SC_CAP){ float *np=(float*)realloc(SC_BUF,(size_t)ntok*sizeof(float)); if(!np){ printf("ERR: realloc SC_BUF\n"); exit(1); } SC_BUF=np; SC_CAP=ntok; }
     float *sc=SC_BUF;
     for(int h=0;h<MG_HEADS;h++){
         const float *Q=qkv+h*MG_HD, *K=qkv+MG_DIM+h*MG_HD, *V=qkv+2*MG_DIM+h*MG_HD;
@@ -297,7 +297,7 @@ static void mg_dit_r(float *xc, int hm, int wm, float ctx[MG_NCAP][2560],
     int (*pos3)[3]=(int(*)[3])malloc((size_t)ntot*3*sizeof(int));
     float *cs=(float*)malloc((size_t)ntot*64*sizeof(float));
     float *sn=(float*)malloc((size_t)ntot*64*sizeof(float));
-    if(!img||!pat||!t1||!t2||!t3||!t4||!X||!out||!pos3||!cs||!sn){ printf("ERR: malloc M6\n"); exit(1); }
+    if(!capout||!img||!pat||!t1||!t2||!t3||!t4||!X||!out||!pos3||!cs||!sn){ printf("ERR: malloc M6\n"); exit(1); }
     {
         for(int hi=0;hi<hm;hi++)
             for(int wj=0;wj<wm;wj++){

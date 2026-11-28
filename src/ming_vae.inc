@@ -22,7 +22,7 @@ static void v_conv(const uint16_t *W, const uint16_t *bw, int in, int out,
     const uint16_t *W2 = W;
     if (kt > 1) { /* de-intercala o último tap: [out][in·kh·kw] */
         long need = (long)out * row, srow = (long)in * kt * khkw;
-        if (need > VAE_W2D_CAP) { VAE_W2D_CAP = need; VAE_W2D = (uint16_t*)realloc(VAE_W2D, need * 2); }
+        if (need > VAE_W2D_CAP) { uint16_t *np=(uint16_t*)realloc(VAE_W2D, need * 2); if(!np){ printf("ERR: realloc VAE_W2D\n"); exit(1); } VAE_W2D=np; VAE_W2D_CAP = need; }
         for (long o = 0; o < out; o++)
             for (long c = 0; c < in; c++)
                 for (long i = 0; i < khkw; i++)
@@ -31,7 +31,7 @@ static void v_conv(const uint16_t *W, const uint16_t *bw, int in, int out,
         W2 = VAE_W2D;
     }
     long need = HW * row;
-    if (need > VAE_PAT_CAP) { VAE_PAT_CAP = need; VAE_PAT = (float*)realloc(VAE_PAT, need * 4); }
+    if (need > VAE_PAT_CAP) { float *np=(float*)realloc(VAE_PAT, need * 4); if(!np){ printf("ERR: realloc VAE_PAT\n"); exit(1); } VAE_PAT=np; VAE_PAT_CAP = need; }
     float *src;
     if (kh == 1 && kw == 1) src = (float*)x;      /* 1×1: im2col é identidade */
     else {
@@ -53,7 +53,7 @@ static void v_conv(const uint16_t *W, const uint16_t *bw, int in, int out,
     mg_vf(bw, out, VAE_BIAS);
     if (gpu_ok() && (kh == 1 || kh == 3)) {
         int pad = (kh == 3) ? 1 : 0;
-        if (gpu_conv2d(y, src, H, Wd, in, out, W2, bw, kh, kh, pad) == 0) return;
+        if (gpu_conv2d(y, x, H, Wd, in, out, W2, bw, kh, kw, pad) == 0) return;
     }
     mg_lin(W2, VAE_BIAS, out, row, src, HW, y);
 }
@@ -116,7 +116,7 @@ static void v_attn(SafIndex *ix, const char *base, int C, int H, int Wd,
       v_conv(w, mg_w(ix, nm), C, 3 * C, 1, 1, 1, H, Wd, t1, t3); }
     const float sc = 1.0f / sqrtf((float)C);
     static float *SROW = NULL; static long SROW_CAP = 0;
-    if (HW > SROW_CAP) { SROW_CAP = HW; SROW = (float*)realloc(SROW, SROW_CAP * sizeof(float)); }
+    if (HW > SROW_CAP) { float *np=(float*)realloc(SROW, SROW_CAP * sizeof(float)); if(!np){ printf("ERR: realloc SROW\n"); exit(1); } SROW=np; SROW_CAP = HW; }
     float *srow = SROW;
     for (long i = 0; i < HW; i++) {
         const float *qi = t3 + i * 3 * C;
@@ -155,7 +155,7 @@ static void v_resample(SafIndex *ix, const char *base, int C, int outC,
       snprintf(nm, 128, "%s.resample.1.bias", base);
       long HW = (long)H2 * W2, row = C * 9;
       long need = HW * row;
-      if (need > VAE_PAT_CAP) { VAE_PAT_CAP = need; VAE_PAT = (float*)realloc(VAE_PAT, need * 4); }
+      if (need > VAE_PAT_CAP) { float *np=(float*)realloc(VAE_PAT, need * 4); if(!np){ printf("ERR: realloc VAE_PAT\n"); exit(1); } VAE_PAT=np; VAE_PAT_CAP = need; }
       for (long p = 0; p < HW; p++) {
           int y = p / W2, xx = p % W2;
           float *pt = VAE_PAT + p * row;
@@ -294,7 +294,7 @@ static void v_conv_s2(const uint16_t *W, const uint16_t *bw, int in, int out,
     int H2 = H / 2, W2 = Wd / 2;
     long HW = (long)H2 * W2, row = in * 9;
     long need = HW * row;
-    if (need > VAE_PAT_CAP) { VAE_PAT_CAP = need; VAE_PAT = (float*)realloc(VAE_PAT, need * 4); }
+    if (need > VAE_PAT_CAP) { float *np=(float*)realloc(VAE_PAT, need * 4); if(!np){ printf("ERR: realloc VAE_PAT\n"); exit(1); } VAE_PAT=np; VAE_PAT_CAP = need; }
     for (long p = 0; p < HW; p++) {
         int y = p / W2, xx = p % W2;
         float *pt = VAE_PAT + p * row;

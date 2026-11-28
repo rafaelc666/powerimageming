@@ -647,6 +647,10 @@ static void h_ming(HttpReq *req, HttpResp *resp, void *ud)
     char prompt[2048] = "";
     char ref[512] = "";
     int seed = 42;
+    if (job_running_id_locked()) {
+        reply(resp, 409, json_error("motor ocupado com outro job"));
+        return;
+    }
     if (!json_get_str(req->body, "prompt", prompt, sizeof prompt) || !prompt[0]) {
         reply(resp, 400, json_error("campo 'prompt' obrigatorio"));
         return;

@@ -18,13 +18,37 @@ extern "C" int gpu_init(void){
         t.fill_(1.0f);
         g_ok = t.item<float>() == 1.0f;
         std::printf("GPU: libtorch %s cuda ok (%d devices)\n", TORCH_VERSION, (int)torch::cuda::device_count());
+        /* SMOKE REAL: matmul bf16 na GPU comparado ao CPU — a init antiga só fazia fill_ */
+        {
+            auto acpu = torch::randn({64, 3840}, torch::dtype(torch::kFloat32));
+            auto wcpu = torch::randn({3840, 3840}, torch::dtype(torch::kFloat32));
+            auto rc = torch::matmul(acpu, wcpu.t()).contiguous();
+            auto ag = acpu.to(torch::dtype(torch::kBFloat16)).to(torch::kCUDA);
+            auto wg = wcpu.to(torch::dtype(torch::kBFloat16)).to(torch::kCUDA);
+            auto rg = torch::matmul(ag, wg.t()).to(torch::kCPU).to(torch::kFloat32);
+            double diff = 0, mag = 0;
+            auto rcv = rc.accessor<float,2>(); auto rgv = rg.accessor<float,2>();
+            for (long i = 0; i < 64; i++) for (long j = 0; j < 3840; j++) {
+                double d = (double)rcv[i][j] - rgv[i][j];
+                diff += d*d; mag += (double)rcv[i][j]*rcv[i][j];
+            }
+            double rel = sqrt(diff) / sqrt(mag);
+            std::printf("GPU: smoke matmul bf16 erro relativo %.5f %s\n", rel,
+                        rel < 0.05 ? "(OK)" : "(FALHOU — GPU não confiável)");
+            if (rel >= 0.05) { g_ok = false; return 1; }
+        }
     } catch (const std::exception &e) {
         std::printf("GPU: init falhou: %s\n", e.what());
         g_ok = false;
     }
     return g_ok ? 0 : 1;
 }
-extern "C" int gpu_ok(void){ return g_ok ? 1 : 0; }
+extern "C" int gpu_ok(void){
+    /* MING_NOGPU=1 força o caminho CPU (diagnóstico/portabilidade) */
+    static int forced = -1;
+    if (forced < 0) forced = getenv("MING_NOGPU") ? 1 : 0;
+    return (g_ok && !forced) ? 1 : 0;
+}
 extern "C" void gpu_shutdown(void){ g_ok = false; g_tried = false; }
 
 extern "C" int gpu_matmul(float *out, const float *x, int ntok, int cols,
